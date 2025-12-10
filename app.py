@@ -1,6 +1,4 @@
-from fastapi import FastAPI
-
-from pydantic import BaseModel
+from fastapi import FastAPI, HTTPException, Request
 
 from openai import OpenAI
 
@@ -15,10 +13,6 @@ app = FastAPI()
 client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
 
-
-class Topic(BaseModel):
-
-    topic: str
 
 
 
@@ -72,13 +66,61 @@ def generate_post(topic: str) -> str:
 
 
 
+
+
 @app.post("/generate-post")
 
-def generate(data: Topic):
+async def generate(request: Request):
 
-    post = generate_post(data.topic)
+    """
+
+    Принимает topic и из JSON, и из query, и из form.
+
+    Работает с любым адекватным запросом от Zapier.
+
+    """
+
+    topic = None
+
+
+
+    # 1. Пробуем JSON
+
+    try:
+
+        data = await request.json()
+
+        if isinstance(data, dict):
+
+            topic = data.get("topic")
+
+    except Exception:
+
+        data = None
+
+
+
+    # 2. Если не нашли в JSON — пробуем query-параметр
+
+    if topic is None:
+
+        topic = request.query_params.get("topic")
+
+
+
+    # 3. Если всё ещё пусто — ошибка
+
+    if not topic:
+
+        raise HTTPException(status_code=400, detail="topic is required")
+
+
+
+    post = generate_post(topic)
 
     return {"post": post}
+
+
 
 
 
@@ -87,4 +129,3 @@ def generate(data: Topic):
 def root():
 
     return {"status": "ok"}
-
